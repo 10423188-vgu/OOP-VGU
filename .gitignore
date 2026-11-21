@@ -1,0 +1,25 @@
+out/
+build/
+target/
+*.class
+
+# Local settings and credentials
+.env
+.env.*
+*.local
+*credentials*.json
+*secret*.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Database exports and logs
+*.dump
+*.backup
+*.sql.gz
+*.log
+
+# Editor settings
+.idea/
+.vscode/
