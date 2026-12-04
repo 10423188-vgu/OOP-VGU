@@ -1,17 +1,29 @@
 @echo off
 setlocal
-cd /d "%~dp0" || exit /b 1
-where java >nul 2>nul
+cd /d "%~dp0"
+
+where javac >nul 2>nul
 if errorlevel 1 (
-  echo Install JDK 17 or later, add Java to PATH, then open this file again.
-  pause
-  exit /b 1
+    echo [ERROR] JDK 17+ is required (javac not found in PATH).
+    pause
+    exit /b 1
 )
-set "deskJar=ClothingRentalUI.jar"
-if exist "target\ClothingRentalUI.jar" set "deskJar=target\ClothingRentalUI.jar"
-java -jar "%deskJar%"
+
+if not exist out mkdir out
+
+echo Compiling ClothingRentalUI...
+javac -encoding UTF-8 -cp "lib\gson-2.15.0.jar" -d out ^
+    src\main\java\rental\model\*.java ^
+    src\main\java\rental\controller\*.java ^
+    src\main\java\rental\ui\*.java ^
+    src\main\java\rental\Main.java
+
 if errorlevel 1 (
-  echo Check that Java is version 17 or later and that the project ZIP has been extracted.
-  pause
-  exit /b 1
+    echo [ERROR] Compilation failed.
+    pause
+    exit /b 1
 )
+
+echo Starting ClothingRentalUI (connecting to http://127.0.0.1:8080)...
+java -cp "out;lib\gson-2.15.0.jar" rental.Main
+if errorlevel 1 pause
