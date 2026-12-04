@@ -7,8 +7,6 @@ Hệ thống cho thuê trang phục gồm hai phần chạy cùng nhau:
 | **Backend** (Java + PostgreSQL) | `server/` | REST API, lưu toàn bộ dữ liệu vào database `rental`.                                |
 | **Giao diện** (Java Swing)      | `client/` | Màn hình cho nhân viên cửa hàng: danh mục, khách hàng, tạo phiếu thuê, sổ thuê–trả. |
 
-Thư mục `ClothingRentalUI/` là phiên bản giao diện cũ đang có trên GitHub; giữ lại để tham khảo. Để chạy phiên bản hiện tại, dùng `client/` cùng `server/` theo hướng dẫn bên dưới.
-
 ```text
 ClothingRentalUI (Swing)  ──HTTP/JSON──▶  ApiServer :8080  ──JDBC──▶  PostgreSQL (database "rental")
 ```
