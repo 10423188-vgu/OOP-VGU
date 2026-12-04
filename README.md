@@ -1,71 +1,162 @@
-### Backend-OOP
+# Clothing Rental System
 
-### Chuẩn bị lần đầu
+Hệ thống cho thuê trang phục gồm hai phần chạy cùng nhau:
 
-1. Cài JDK 17+ và PostgreSQL. PostgreSQL phải đang chạy. `JAVA_HOME` là đường dẫn đến **thư mục JDK** (không phải thư mục `bin`); script sẽ báo nếu chưa tìm thấy JDK.
-2. Trong pgAdmin, tạo database tên **`rental`**.
-3. Mở Query Tool của database `rental`, chạy file [schema.sql](src/app/shared/db/schema.sql) để tạo bảng. Chỉ cần làm một lần trên mỗi database.
+| Phần                            | Thư mục                   | Vai trò                                                                             |
+| ------------------------------- | ------------------------- | ----------------------------------------------------------------------------------- |
+| **Backend** (Java + PostgreSQL) | `server/` | REST API, lưu toàn bộ dữ liệu vào database `rental`.                                |
+| **Giao diện** (Java Swing)      | `client/` | Màn hình cho nhân viên cửa hàng: danh mục, khách hàng, tạo phiếu thuê, sổ thuê–trả. |
 
-### Mỗi lần chạy
+Thư mục `ClothingRentalUI/` là phiên bản giao diện cũ đang có trên GitHub; giữ lại để tham khảo. Để chạy phiên bản hiện tại, dùng `client/` cùng `server/` theo hướng dẫn bên dưới.
 
-Mở thư mục dự án trong File Explorer, gõ `powershell` vào thanh địa chỉ và nhấn Enter. Trong cửa sổ PowerShell vừa mở, chạy:
-
-```powershell
-.\dev.ps1
+```text
+ClothingRentalUI (Swing)  ──HTTP/JSON──▶  ApiServer :8080  ──JDBC──▶  PostgreSQL (database "rental")
 ```
 
-Script tự biên dịch Java, hỏi mật khẩu PostgreSQL nếu cần, rồi chạy server. Khi thấy dòng dưới đây là đã khởi động thành công:
+Giao diện **không tự lưu dữ liệu**. Mọi thao tác (thêm/sửa/xóa khách, tạo phiếu thuê, ghi nhận trả đồ) đều gọi API, và backend ghi vào PostgreSQL. Đóng giao diện rồi mở lại vẫn thấy đủ dữ liệu.
+
+## 1. Chuẩn bị lần đầu
+
+1. Cài **JDK 17+** (kiểm tra bằng `java -version`) và **PostgreSQL** kèm **pgAdmin 4**. Biến `JAVA_HOME` phải trỏ tới **thư mục JDK**, không phải thư mục `bin`.
+2. Làm theo **[server/database.md](server/database.md)** để:
+   - tạo database `rental`;
+   - chạy `schema.sql`;
+   - (tùy chọn) nạp dữ liệu mẫu;
+   - tạo tài khoản **ADMIN** đầu tiên để đăng nhập giao diện.
+
+## 2. Chạy dự án bằng terminal
+
+Cần **hai terminal PowerShell** chạy cùng lúc: một cho backend, một cho giao diện. Trong VS Code, mở thư mục `OOP-VGU`, vào **Terminal → New Terminal**; muốn mở terminal thứ hai thì bấm nút **+** ở góc phải khung Terminal. Terminal mới mở sẵn ở thư mục `OOP-VGU`, nên các lệnh dưới đây chép vào là chạy được.
+
+**Terminal 1: backend** (giữ terminal này mở, nhấn **Ctrl+C** để dừng):
+
+```powershell
+.\server\dev.ps1
+```
+
+Script tự biên dịch Java và hỏi mật khẩu PostgreSQL. Khi thấy dòng sau là backend đã chạy:
 
 ```text
 Clothing rental API listening at http://127.0.0.1:8080
 ```
 
-Mở `http://127.0.0.1:8080/health` để kiểm tra; kết quả là `{"status":"ok"}`. **Giữ cửa sổ PowerShell mở** khi dùng API; nhấn **Ctrl+C** để dừng.
+Kiểm tra nhanh bằng lệnh `curl.exe http://127.0.0.1:8080/health`, kết quả đúng là `{"status":"ok"}`.
 
-Mặc định server kết nối `localhost:5432/rental` bằng tài khoản PostgreSQL `postgres`. Nếu database hoặc frontend ở địa chỉ khác, đặt biến môi trường **trước khi** chạy script:
+**Terminal 2: giao diện** (mở terminal **mới**; terminal 1 đang bận chạy backend nên không gõ lệnh được nữa):
 
 ```powershell
-$env:DB_URL = 'jdbc:postgresql://DIA_CHI_DB:5432/rental'
-$env:DB_USER = 'TEN_TAI_KHOAN_DB'
-$env:CORS_ORIGIN = 'http://localhost:5173'
-.\dev.ps1
+cd client
+.\Run-Windows.cmd
 ```
 
-Chỉ đặt những biến cần thay đổi. `DB_PASSWORD` sẽ được hỏi nếu chưa đặt; `HTTP_PORT` mặc định là `8080`. Server chỉ nghe trên `127.0.0.1` để phát triển cục bộ. Không đưa mật khẩu database lên Git.
+`Run-Windows.cmd` ưu tiên chạy `target\ClothingRentalUI.jar` (bản build mới nhất), nếu không có thì chạy `ClothingRentalUI.jar`. Cửa sổ **Sign in** hiện ra; có thể chuyển sang **Register** để tạo tài khoản nhân viên. Tài khoản đầu tiên là `ADMIN`; tài khoản tiếp theo ở trạng thái chờ cho đến khi admin duyệt tại màn **Staff**. Khách thuê do nhân viên nhập ở màn **Customers**, không đăng nhập.
 
-## Cấu trúc thư mục
+### Build lại giao diện sau khi sửa code
+
+```powershell
+cd client
+New-Item -ItemType Directory -Force .\target\classes | Out-Null
+$javaSources = (Get-ChildItem .\src\main\java -Recurse -Filter *.java -File).FullName
+javac --release 17 -encoding UTF-8 -d .\target\classes $javaSources
+if ($LASTEXITCODE -eq 0) {
+    jar --create --file .\target\ClothingRentalUI.jar --main-class rental.Main -C .\target\classes .
+}
+```
+
+Nếu dùng Maven: `mvn package` (JAR nằm ở `target/ClothingRentalUI.jar`). Trong IntelliJ: **File → Open** thư mục `client`, chọn SDK là JDK 17, rồi chạy `rental.Main`.
+
+### Biến môi trường (tùy chọn)
+
+Đặt **trước khi** chạy lệnh, chỉ đặt biến cần thay đổi:
+
+| Biến             | Dùng cho                       | Mặc định                                  |
+| ---------------- | ------------------------------ | ----------------------------------------- |
+| `DB_URL`         | Backend                        | `jdbc:postgresql://localhost:5432/rental` |
+| `DB_USER`        | Backend                        | `postgres`                                |
+| `DB_PASSWORD`    | Backend                        | Hỏi khi chạy `server/dev.ps1`             |
+| `HTTP_PORT`      | Backend                        | `8080`                                    |
+| `CORS_ORIGIN`    | Backend (frontend web, nếu có) | `http://localhost:5173`                   |
+| `RENTAL_API_URL` | Giao diện                      | `http://127.0.0.1:8080`                   |
+
+Ví dụ: `$env:HTTP_PORT = '9090'` cho backend và `$env:RENTAL_API_URL = 'http://127.0.0.1:9090'` cho giao diện. Backend chỉ nghe trên `127.0.0.1` để phát triển cục bộ. **Không đưa mật khẩu database lên Git.**
+
+## 3. Sử dụng giao diện
+
+| Màn hình          | Làm được gì                                                                                                    |
+| ----------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Catalog**       | Xem quần áo trong `clothing_items` (đang `active`), lọc, xem còn trống hôm nay hay không, thêm vào phiếu nháp. |
+| **Customers**     | Tìm khách; **thêm**, **sửa** (Edit), **xóa** (Delete) khách; chọn khách cho phiếu thuê.                         |
+| **Staff**         | Admin xem và duyệt tài khoản nhân viên mới.                                                                     |
+| **Inventory**     | Admin thêm danh mục, thêm/sửa trang phục, giá và số lượng tồn; ẩn món ngừng cho thuê.                            |
+| **Discounts**     | Admin tạo, sửa, bật/tắt mã giảm giá theo phần trăm.                                                              |
+| **New rental**    | Chọn khách, số lượng từng món, ngày trả và mã giảm giá; xem báo giá rồi xác nhận đơn.                            |
+| **Rental ledger** | Xác nhận/hủy đơn chờ, ghi nhận trả từng dòng hàng, phí, tiền thuê, cọc và hoàn cọc.                             |
+
+Mã hiển thị lấy từ khóa chính trong database: `C001` là `clothing_items.clothing_id = 1`, `CU001` là `customers.customer_id = 1`, `R001` là `rental_orders.order_id = 1`.
+
+**Quy tắc ở màn hình Customers:**
+
+- Số điện thoại có 10 số, bắt đầu bằng 0, hoặc viết dạng `+84`. Backend tự đổi `+84 900 000 003` thành `0900000003`.
+- Hai khách không được trùng số điện thoại.
+- Chọn một dòng rồi nhấn **Edit** để sửa trong khung bên phải. **Save changes** sẽ lưu, **Cancel** sẽ hủy.
+- **Delete** hỏi xác nhận trước khi xóa. Khách đã có đơn thuê thì **không xóa được**, để giữ lịch sử thuê.
+
+**Demo nhanh** (sau khi nạp `sample-data.sql`):
+
+| Bước              | Thao tác                                                                              | Kết quả                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 1 · Catalog       | Chọn **C001 · Olive linen jacket**, nhấn **Add to rental**.                           | Phiếu nháp có 1 món, 120.000 VND/ngày.                                                       |
+| 2 · Customers     | Nhập **Linh Tran** và **0900000003**, nhấn **Save customer**, rồi **Use for rental**. | Khách mới được lưu vào bảng `customers`; New rental mở với khách đó.                         |
+| 3 · New rental    | Đặt **Return due** sau hôm nay đúng hai ngày, nhấn **Confirm rental**.                | 3 ngày × 120.000 = **360.000 VND**. Đơn `R00x · Open` được lưu; C001 chuyển sang **Rented**. |
+| 4 · Rental ledger | Chọn đơn, nhấn **Record item return**, chọn tình trạng **GOOD** và nhập phí nếu có.   | Đơn chuyển **Returned**, C001 trở lại **Available**.                                         |
+
+Tính tiền: tính cả ngày nhận và ngày trả, nên thuê và trả trong cùng một ngày vẫn tính 1 ngày. Backend là nơi tính tổng tiền cuối cùng.
+
+Số lượng trống được kiểm tra theo khoảng ngày khi thêm vào phiếu và khi lưu. Đơn đã xác nhận giữ hàng cho đến lúc ghi nhận trả, kể cả quá hạn. Hàng **DAMAGED** hoặc **LOST** bị trừ khỏi tồn kho; admin có thể chỉnh lại tồn sau khi sửa chữa hoặc nhập hàng mới. Một dòng thuê có số lượng nhiều sẽ được trả cùng lúc.
+
+Thanh toán là ghi nhận thủ công tại quầy: tiền thuê và phí không thể ghi quá số phải thu; cọc chỉ thu khi đơn đang mở và chỉ hoàn sau khi đã trả đủ hàng. Phí trễ/hư hỏng do nhân viên nhập khi nhận trả. Chưa có tích hợp ngân hàng hoặc tự động tính phí trễ.
+
+## 4. Cấu trúc thư mục
 
 ```text
-dev.ps1             Lệnh biên dịch và chạy backend
-lib/                Driver PostgreSQL và thư viện Gson
-src/app/http/       Nhận HTTP request, xử lý JSON
-src/app/shared/db/  Kết nối database và schema.sql
-src/app/modules/
-  user/             Tài khoản và token đăng nhập
-  catalog/          Danh mục, quần áo
-  rental/           Đơn thuê, kiểm tra số lượng còn
-  discount/         Mã giảm giá
-  payment/          Ghi nhận thanh toán
-  returns/          Ghi nhận trả đồ và phí
+server/
+  dev.ps1                   Biên dịch và chạy backend
+  database.md               Hướng dẫn tạo database bằng pgAdmin 4
+  lib/                      Driver PostgreSQL và thư viện Gson
+  src/app/http/             Nhận HTTP request, xử lý JSON
+  src/app/shared/db/        Kết nối database, schema.sql, sample-data.sql
+  src/app/modules/          Tài khoản, khách hàng, danh mục, đơn thuê, giảm giá, thanh toán, trả đồ
+client/
+  Run-Windows.cmd           Chạy giao diện
+  pom.xml                   Cấu hình Maven
+  src/main/java/rental/     Mã nguồn Java Swing
+  report/                   Báo cáo (Word/PDF) và ảnh chụp màn hình
 ```
 
-Luồng xử lý: **HTTP → Controller → Service → Repository → PostgreSQL**.
+Luồng xử lý trong backend: **HTTP → Controller → Service → Repository → PostgreSQL**.
 
-## Tính năng và API chính
+## 5. API
 
-Địa chỉ gốc của API: `http://127.0.0.1:8080`. Request có body dùng `Content-Type: application/json`.
+Địa chỉ gốc: `http://127.0.0.1:8080`. Request có body dùng `Content-Type: application/json`. API cần đăng nhập dùng header `Authorization: Bearer <accessToken>`.
 
-| Nhóm | Tính năng | API chính |
-|---|---|---|
-| Tài khoản | Đăng ký, đăng nhập, xem/sửa hồ sơ, đổi mật khẩu | `/api/users/register`, `/api/users/login`, `/api/users/me` |
-| Xác thực | Cấp lại token, logout, thu hồi phiên | `/api/users/refresh`, `/api/users/logout` |
-| Danh mục & quần áo | Xem công khai; admin thêm/sửa | `/api/categories`, `/api/clothing` |
-| Số lượng còn | Xem số lượng trống theo ngày | `/api/clothing/{id}/availability?start=YYYY-MM-DD&end=YYYY-MM-DD` |
-| Giảm giá | Admin tạo, xem, sửa mã | `/api/discounts` |
-| Đơn thuê | Khách tạo/xem/hủy; admin xác nhận | `/api/orders`, `/api/orders/{id}/confirm`, `/api/orders/{id}/cancel` |
-| Thanh toán | Admin ghi nhận thủ công; chủ đơn xem | `/api/payments`, `/api/orders/{id}/payments` |
-| Trả đồ | Admin ghi nhận trả và phí; chủ đơn xem | `/api/returns`, `/api/orders/{id}/returns` |
+| Nhóm               | Tính năng                                                                  | API chính                                                            |
+| ------------------ | -------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Tài khoản nhân viên | Đăng ký, đăng nhập, duyệt nhân viên, xem/sửa hồ sơ, đổi mật khẩu           | `/api/users/register`, `/api/users/login`, `/api/users/staff`        |
+| Xác thực           | Cấp lại token, logout, thu hồi phiên                                       | `/api/users/refresh`, `/api/users/logout`                            |
+| Khách thuê (STAFF) | Xem, thêm, sửa, xóa hồ sơ khách tại quầy                                    | `GET/POST /api/customers`, `PUT/DELETE /api/customers/{id}`          |
+| Danh mục & quần áo | Xem công khai; admin thêm/sửa                                              | `/api/categories`, `/api/clothing`                                   |
+| Số lượng còn       | Xem số lượng trống theo ngày                                               | `/api/clothing/{id}/availability?start=YYYY-MM-DD&end=YYYY-MM-DD`    |
+| Giảm giá           | Admin tạo, xem, sửa mã                                                     | `/api/discounts`                                                     |
+| Đơn thuê           | Nhân viên tạo/xem/xác nhận/hủy đơn cho khách (`customerId`)                | `/api/orders`, `/api/orders/{id}/confirm`, `/api/orders/{id}/cancel` |
+| Thanh toán         | Nhân viên ghi nhận thủ công                                                | `/api/payments`, `/api/orders/{id}/payments`                         |
+| Trả đồ             | Nhân viên ghi nhận trả và phí                                              | `/api/returns`, `/api/orders/{id}/returns`                           |
 
-API cần đăng nhập dùng header `Authorization: Bearer <accessToken>`. Đăng nhập trả access token và refresh token; gọi `/api/users/refresh` để nhận cặp token mới, `/api/users/logout` để thu hồi phiên. Các tài khoản đăng ký mới có quyền `CUSTOMER`; thao tác quản trị cần quyền `ADMIN`.
+- Access token sống 15 phút, refresh token sống 30 ngày. Giao diện tự gọi `/api/users/refresh` khi access token hết hạn.
+- `ADMIN` duyệt nhân viên và quản lý danh mục; `STAFF` xử lý khách, đơn, thanh toán và trả đồ. Tài khoản mới sau admin ở trạng thái `STAFF_PENDING` cho tới khi được duyệt.
+- Khách thuê nằm trong bảng `customers`, chỉ có hồ sơ liên hệ và **không đăng nhập**.
+- Đơn thuê đi theo luồng `PENDING → CONFIRMED → COMPLETED`; đơn `PENDING` có thể hủy thành `CANCELLED`. Giao diện hiển thị lần lượt là _Pending_, _Open_, _Returned_, _Cancelled_.
+- Server kiểm tra số lượng còn khi tạo đơn, tính tiền theo số ngày và áp dụng mã giảm giá nếu có. Thanh toán hiện là **ghi nhận thủ công**, chưa tích hợp cổng thanh toán.
 
-Đơn thuê có luồng `PENDING → CONFIRMED → COMPLETED`; đơn `PENDING` có thể hủy thành `CANCELLED`. Server kiểm tra số lượng còn khi tạo đơn, tính tiền theo số ngày thuê và áp dụng mã giảm giá nếu có. Thanh toán hiện là **ghi nhận thủ công**, chưa tích hợp cổng thanh toán.
+## 6. Báo cáo
+
+Thư mục `client/report` có báo cáo tiếng Anh từ bản demo cũ. Phần hình giao diện và mô tả chức năng trong báo cáo chưa phản ánh các màn Inventory, Discounts, thanh toán và trả từng món; cần cập nhật trước khi nộp.
